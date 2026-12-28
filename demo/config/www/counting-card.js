@@ -11,4 +11,6 @@ class DemoCountingCard extends HTMLElement {
   getCardSize = () => 1;
 }
 
+// Home Assistant 2026.6 does not know a card that registers before this.
+await customElements.whenDefined("ha-panel-lovelace");
 customElements.define("demo-counting-card", DemoCountingCard);

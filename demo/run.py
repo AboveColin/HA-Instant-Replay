@@ -153,6 +153,17 @@ def wait_until_it_answers(
     raise SystemExit(f"Home Assistant did not answer within {seconds} seconds")
 
 
+def wait_until_it_runs(address: str, token: str, seconds: int) -> dict[str, Any]:
+    """Wait until everything is loaded, because a page that opens earlier can hang."""
+    until = time.monotonic() + seconds
+    while time.monotonic() < until:
+        configuration = call(address, "/api/config", token=token)
+        if configuration["state"] == "RUNNING":
+            return configuration
+        time.sleep(0.5)
+    raise SystemExit(f"Home Assistant was not running within {seconds} seconds")
+
+
 def onboard(address: str) -> str:
     """Make a user, skip the questions and add Instant Replay. Return a token."""
     user = {
@@ -207,7 +218,7 @@ def main() -> None:
     try:
         wait_until_it_answers(address, process, 180)
         token = onboard(address)
-        time_zone = call(address, "/api/config", token=token)["time_zone"]
+        time_zone = wait_until_it_runs(address, token, 180)["time_zone"]
         access = {"address": address, "token": token, "timeZone": time_zone}
         (folder / "access.json").write_text(json.dumps(access))
         print(f"Ready: {address} (user demo, password demo)", flush=True)

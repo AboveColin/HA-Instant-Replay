@@ -57,8 +57,10 @@ test("graphs ask for nothing after the moment", async () => {
   await startReplay(page);
   page.messages.length = 0;
   const moment = await pausedAt(page, 0.5);
-  await page.waitForTimeout(1200);
-  const asked = page.messages.filter(({ type }) => ["history/stream", "recorder/statistics_during_period"].includes(type));
+  const historyAsked = () => page.messages.filter(({ type }) => ["history/stream", "recorder/statistics_during_period"].includes(type));
+  for (let waited = 0; waited < 10_000 && !historyAsked().some(({ type }) => type === "history/stream"); waited += 200) await page.waitForTimeout(200);
+  await page.waitForTimeout(500);
+  const asked = historyAsked();
   assert.ok(asked.some(({ type }) => type === "history/stream"), "a graph loaded again");
   for (const message of asked) assert.ok(Math.abs(Date.parse(message.end_time) - moment) < 10_000, `${message.type} ends at ${message.end_time}`);
 });

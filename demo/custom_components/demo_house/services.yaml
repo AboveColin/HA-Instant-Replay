@@ -1,0 +1,15 @@
+set_state:
+  fields:
+    entity:
+      required: true
+      example: light.kitchen
+      selector:
+        text:
+    state:
+      required: true
+      example: "on"
+      selector:
+        text:
+    attributes:
+      selector:
+        object:

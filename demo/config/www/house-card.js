@@ -147,4 +147,6 @@ class DemoHouseCard extends HTMLElement {
   getGridOptions = () => ({ columns: "full" });
 }
 
+// Home Assistant 2026.6 does not know a card that registers before this.
+await customElements.whenDefined("ha-panel-lovelace");
 customElements.define("demo-house-card", DemoHouseCard);

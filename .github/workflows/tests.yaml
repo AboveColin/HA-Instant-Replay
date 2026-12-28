@@ -28,6 +28,7 @@ jobs:
     # "latest" runs every week to notice that before users do.
     name: browser (Home Assistant ${{ matrix.home-assistant }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:

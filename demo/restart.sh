@@ -13,7 +13,7 @@ fi
 rm -f "$folder/access.json"
 "$python" demo/run.py --folder "$folder" --port "${DEMO_PORT:-8199}" > "$log" 2>&1 &
 echo $! > "$pid"
-for second in $(seq 1 60); do
+for second in $(seq 1 180); do
   [ -f "$folder/access.json" ] && { tail -1 "$log"; exit 0; }
   kill -0 "$(cat "$pid")" 2>/dev/null || break
   grep -q "Setup failed for 'frontend'" "$log" && { kill "$(cat "$pid")"; break; }
