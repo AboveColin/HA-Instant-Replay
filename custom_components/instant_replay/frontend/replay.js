@@ -253,10 +253,11 @@ export class Replay extends EventTarget {
       const played = this.#pace.playedAt((this.moment - this.start) / (this.end - this.start));
       const playedNow = Math.min(1, played + (began - before) / 1000 / this.secondsPerPeriod);
       before = began;
-      this.#show(this.start + this.#pace.periodAt(playedNow) * (this.end - this.start));
-      if (playedNow >= 1 || this.moment >= (this.#stopAt ?? Infinity)) {
+      const until = this.#stopAt ?? this.end;
+      this.#show(Math.min(until, this.start + this.#pace.periodAt(playedNow) * (this.end - this.start)));
+      if (this.moment >= until) {
         this.pause();
-        if (playedNow >= 1) this.#tell("finished");
+        if (until === this.end) this.#tell("finished");
         return;
       }
       requestAnimationFrame(() => {

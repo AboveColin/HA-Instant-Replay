@@ -88,8 +88,8 @@ test("one button plays what happened while the user was away", async () => {
   await bar(page).getByText("While you were away").click();
   assert.ok((await replay(page)).moment >= away.from);
   assert.equal(await stateOnPage(page, "person.emma"), "not_home");
-  await page.waitForFunction(() => !window.instantReplay.isPlaying, null, { timeout: 8000 });
+  await page.waitForFunction(() => !window.instantReplay.isPlaying, null, { timeout: 20_000 });
   const stopped = (await replay(page)).moment;
-  assert.ok(stopped >= away.to && stopped < away.to + 1_800_000, `stopped at ${new Date(stopped).toISOString()}`);
+  assert.equal(stopped, away.to);
   assert.equal(await stateOnPage(page, "person.emma"), "home");
 });

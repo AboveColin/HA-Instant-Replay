@@ -54,6 +54,23 @@ test("it plays from the start to the end, in order", async () => {
   assert.equal(house.shown.at(-1)[1], "on");
 });
 
+test("a part stops exactly at its end, also when the browser is slow", async () => {
+  const house = new FakeHouse(history);
+  replay = new Replay(house);
+  let finished = false;
+  replay.addEventListener("finished", () => (finished = true));
+  await replay.open({ play: false, seconds: 0.4 });
+  const quickFrame = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 90);
+  const part = { from: replay.start + 3_600_000, to: replay.start + 8_000_000 };
+  const stopped = new Promise((done) => replay.addEventListener("change", () => !replay.isPlaying && replay.moment >= part.to && done()));
+  replay.playPart(part);
+  await stopped;
+  globalThis.requestAnimationFrame = quickFrame;
+  assert.equal(replay.moment, part.to);
+  assert.equal(finished, false);
+});
+
 test("when the history does not load, it says why, and the way back works", async () => {
   const house = new FakeHouse(() => Promise.reject({ code: "unknown_error", message: "database is locked" }));
   replay = new Replay(house);

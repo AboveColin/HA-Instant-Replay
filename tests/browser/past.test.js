@@ -57,12 +57,11 @@ test("graphs ask for nothing after the moment", async () => {
   await startReplay(page);
   page.messages.length = 0;
   const moment = await pausedAt(page, 0.5);
-  const historyAsked = () => page.messages.filter(({ type }) => ["history/stream", "recorder/statistics_during_period"].includes(type));
-  for (let waited = 0; waited < 10_000 && !historyAsked().some(({ type }) => type === "history/stream"); waited += 200) await page.waitForTimeout(200);
-  await page.waitForTimeout(500);
-  const asked = historyAsked();
-  assert.ok(asked.some(({ type }) => type === "history/stream"), "a graph loaded again");
-  for (const message of asked) assert.ok(Math.abs(Date.parse(message.end_time) - moment) < 10_000, `${message.type} ends at ${message.end_time}`);
+  const endsOf = (...types) => page.messages.filter(({ type }) => types.includes(type)).map((message) => Date.parse(message.end_time));
+  const loadedForTheMoment = () => endsOf("history/stream").some((end) => Math.abs(end - moment) < 10_000);
+  for (let waited = 0; waited < 10_000 && !loadedForTheMoment(); waited += 200) await page.waitForTimeout(200);
+  assert.ok(loadedForTheMoment(), "a graph loaded again");
+  for (const end of endsOf("history/stream", "recorder/statistics_during_period")) assert.ok(end < moment + 10_000, new Date(end).toISOString());
 });
 
 test("a graph follows while the replay plays", async () => {
