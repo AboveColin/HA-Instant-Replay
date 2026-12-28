@@ -14,8 +14,8 @@ jobs:
   python:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
           cache: pip
@@ -33,13 +33,13 @@ jobs:
       matrix:
         home-assistant: ["2026.6.4", "latest"]
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
           cache: pip
           cache-dependency-path: requirements-test.txt
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -49,11 +49,11 @@ jobs:
         env:
           VERSION: ${{ matrix.home-assistant }}
         run: |
-          [ "$VERSION" = latest ] && pip install homeassistant || pip install "homeassistant==$VERSION"
-          frontend=$(python -c "import json, pathlib, homeassistant as h; print(json.loads((pathlib.Path(h.__file__).parent / 'components/frontend/manifest.json').read_text())['requirements'][0])")
-          pip install "$frontend" sqlalchemy
+          python -m venv .venv
+          [ "$VERSION" = latest ] && package=homeassistant || package="homeassistant==$VERSION"
+          .venv/bin/pip install -q "$package"
+          frontend=$(.venv/bin/python -c "import json, pathlib, homeassistant as h; print(json.loads((pathlib.Path(h.__file__).parent / 'components/frontend/manifest.json').read_text())['requirements'][0])")
+          .venv/bin/pip install -q "$frontend" sqlalchemy
       - run: demo/restart.sh
-        env:
-          PYTHON: python
       # Google Chrome is part of the image of GitHub.
       - run: npm run test:browser
