@@ -83,13 +83,22 @@ test("the last event is told with its cause", async () => {
 test("one button plays what happened while the user was away", async () => {
   const page = await openDashboard(browser, "/tiles-house/home");
   await startReplay(page);
-  const away = await page.evaluate(() => window.instantReplay.timeAway());
-  await page.evaluate(() => window.instantReplay.setSeconds(6));
+  await page.waitForFunction(() => window.instantReplay.everythingLoaded);
+  const away = await page.evaluate(() => {
+    const { instantReplay } = window;
+    instantReplay.pause();
+    instantReplay.setSeconds(6);
+    window.shown = [];
+    instantReplay.addEventListener("shown", () => {
+      const { state } = document.querySelector("home-assistant").hass.states["person.emma"];
+      window.shown.push({ moment: instantReplay.moment, state });
+    });
+    return instantReplay.timeAway();
+  });
   await bar(page).getByText("While you were away").click();
-  assert.ok((await replay(page)).moment >= away.from);
-  assert.equal(await stateOnPage(page, "person.emma"), "not_home");
-  await page.waitForFunction(() => !window.instantReplay.isPlaying, null, { timeout: 20_000 });
-  const stopped = (await replay(page)).moment;
-  assert.equal(stopped, away.to);
-  assert.equal(await stateOnPage(page, "person.emma"), "home");
+  await page.waitForFunction(() => window.shown.length > 1 && !window.instantReplay.isPlaying, null, { timeout: 20_000 });
+  const shown = await page.evaluate(() => window.shown);
+  assert.deepEqual(shown[0], { moment: away.from, state: "not_home" });
+  assert.deepEqual(shown.at(-1), { moment: away.to, state: "home" });
+  assert.ok(shown.slice(0, -1).every(({ state }) => state === "not_home"));
 });

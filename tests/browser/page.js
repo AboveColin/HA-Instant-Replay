@@ -14,6 +14,7 @@ export function launch(args = []) {
   return playwright[name].launch();
 }
 
+/** SLOW_DOWN=6 makes Chrome six times slower, like a cheap tablet or the machines of GitHub. */
 export async function openDashboard(browser, path, settings = {}) {
   const context = await browser.newContext({ viewport: { width: 1360, height: 900 }, timezoneId: access.timeZone, locale: "en-GB", ...settings });
   await context.addInitScript(({ address, token }) => {
@@ -25,6 +26,10 @@ export async function openDashboard(browser, path, settings = {}) {
   page.problems = [];
   page.on("pageerror", (error) => page.problems.push(error.message));
   page.on("console", (message) => message.type() === "error" && page.problems.push(message.text()));
+  if (process.env.SLOW_DOWN) {
+    const session = await context.newCDPSession(page);
+    await session.send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.SLOW_DOWN) });
+  }
   await page.goto(access.address + path);
   await page.locator("hui-card").first().waitFor({ timeout: 30_000 });
   return page;
