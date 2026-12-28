@@ -52,7 +52,7 @@ test("a state and its attributes are those of the last change before the moment"
   assert.deepEqual(light(23).attributes.supported_color_modes, ["brightness"]);
 });
 
-test("rows without attributes use those of the first row", () => {
+test("rows without attributes use those of the row before", () => {
   const { past } = house();
   assert.equal(past.statesAt(moment(3)).states["sensor.outside"].attributes.unit_of_measurement, "C");
 });
@@ -93,11 +93,30 @@ test("unchanged states are the same objects, and changes are named", () => {
   assert.deepEqual(past.statesAt(moment(5)).changed.sort(), ["light.hall", "media_player.television"]);
 });
 
-test("history that arrives later replaces the placeholder", () => {
+test("the next part of the history follows on the one before", () => {
   const { past } = house();
-  past.statesAt(moment(5));
-  past.add({ "sensor.not_recorded": [{ s: "3", a: {}, lu: at(0) }] });
-  assert.equal(past.statesAt(moment(5)).states["sensor.not_recorded"].state, "3");
+  const before = past.statesAt(moment(23)).states;
+  past.add({
+    "light.hall": [{ s: "off", a: { brightness: null }, lu: at(9) }, { s: "on", a: { brightness: 90 }, lu: at(23.5) }],
+    "sensor.outside": [{ s: "7", a: { friendly_name: "Outside", unit_of_measurement: "F" }, lu: at(23.2) }, { s: "8", lu: at(23.4) }],
+    "lock.front": [],
+  });
+  assert.deepEqual(past.rows("light.hall").map((row) => row.lu), [at(0), at(7), at(8), at(9), at(23.5)]);
+  assert.equal(past.statesAt(moment(23)).states["light.hall"], before["light.hall"]);
+  const later = past.statesAt(moment(23.6)).states;
+  assert.equal(later["light.hall"].attributes.brightness, 90);
+  assert.equal(later["sensor.outside"].state, "8");
+  assert.equal(later["sensor.outside"].attributes.unit_of_measurement, "F");
+  assert.equal(later["lock.front"].state, "locked");
+});
+
+test("an attribute that shows up later in the day is no longer taken from today", () => {
+  const states = { "vacuum.robot": present("vacuum.robot", "docked", { error: "stuck", fan_speed_list: ["low"] }) };
+  const past = new PastStates(start, states);
+  past.add({ "vacuum.robot": [{ s: "docked", a: {}, lu: at(0) }] });
+  past.add({ "vacuum.robot": [{ s: "error", a: { error: "stuck" }, lu: at(4) }] });
+  assert.equal(past.statesAt(moment(1)).states["vacuum.robot"].attributes.error, undefined);
+  assert.deepEqual(past.statesAt(moment(1)).states["vacuum.robot"].attributes.fan_speed_list, ["low"]);
 });
 
 test("rows between two moments are copies, because graphs change them", () => {

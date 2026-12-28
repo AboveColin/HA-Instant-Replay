@@ -68,6 +68,7 @@ export async function startReplay(page) {
 
 export const pausedAt = async (page, share) => {
   await dragTo(page, share);
+  await page.waitForFunction(() => window.instantReplay.wanted === null);
   return page.evaluate(() => Date.now() - (Date.now() % 1000));
 };
 

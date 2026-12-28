@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, test } from "node:test";
-import { backToNow, bar, call, dragTo, launch, openDashboard, pausedAt, recordedStates, startReplay, stateOnPage } from "./page.js";
+import { backToNow, bar, call, launch, openDashboard, pausedAt, recordedStates, startReplay, stateOnPage } from "./page.js";
 
 let browser;
 before(async () => (browser = await launch()));
@@ -19,7 +19,7 @@ test("every state on the page equals what Home Assistant recorded, at any moment
   await startReplay(page);
   let compared = 0;
   for (const share of [0.02, 0.17, 0.33, 0.41, 0.55, 0.68, 0.81, 0.87, 0.93, 0.98]) {
-    await dragTo(page, share);
+    await pausedAt(page, share);
     const { moment, states } = await page.evaluate((ids) => {
       const { hass } = document.querySelector("home-assistant");
       return { moment: window.instantReplay.moment, states: Object.fromEntries(ids.map((id) => [id, hass.states[id]])) };
@@ -41,7 +41,7 @@ test("a card with a template shows the text of that moment", async () => {
   const page = await openDashboard(browser, "/tiles-house/home");
   await startReplay(page);
   for (const share of [0.45, 0.9]) {
-    await dragTo(page, share);
+    await pausedAt(page, share);
     const expected = await page.evaluate(() => {
       const { states } = document.querySelector("home-assistant").hass;
       const lights = Object.values(states).filter((state) => state.entity_id.startsWith("light.") && state.state === "on").length;
@@ -95,17 +95,24 @@ test("an entity without history is unavailable, and the bar says so", async () =
   assert.equal(await stateOnPage(page, "sensor.not_recorded"), "5");
 });
 
-test("a card that reads all states never sees one that is not loaded yet", async () => {
+test("a card that draws later never sees a state that is not loaded", async () => {
   const page = await openDashboard(browser, "/tiles-house/second");
-  await page.locator("demo-counting-card").waitFor();
+  await page.locator("demo-counting-card ha-card").waitFor();
   const shown = () => page.locator("demo-counting-card").evaluate((card) => card.shown);
-  await page.waitForTimeout(500);
   const before = await shown();
+  // Home Assistant answers slowly here, so the card draws several times while the day loads.
+  await page.evaluate(() => {
+    const { connection } = document.querySelector("home-assistant").hass;
+    const { send } = connection.socket;
+    connection.socket.send = function (data) {
+      setTimeout(() => send.call(this, data), data.includes("history_during_period") ? 400 : 0);
+    };
+  });
   await startReplay(page);
-  await pausedAt(page, 0.5);
   await page.waitForFunction(() => window.instantReplay.everythingLoaded);
+  await page.waitForTimeout(900);
   const during = (await shown()).slice(before.length);
-  assert.ok(during.length > 3);
+  assert.ok(during.length >= 3, `drawn ${during.length} times`);
   assert.equal(Math.max(...during), during.at(-1), `unavailable: ${during}`);
 });
 

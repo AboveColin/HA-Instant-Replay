@@ -33,6 +33,7 @@ const STYLE = `
   .playing .tag::before { animation: blink 1.1s steps(2, jump-none) infinite; }
   @keyframes blink { to { opacity: .25; } }
   .moment { display: flex; align-items: baseline; gap: 9px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .waiting .moment { opacity: .45; }
   .time { font-size: 27px; font-weight: 700; letter-spacing: -.02em; line-height: 1; }
   .day, .cause, .hours, .notice { color: var(--secondary-text-color, #666); font-size: 13px; }
   .story { min-width: 0; font-size: 14px; line-height: 1.25; }
@@ -224,8 +225,8 @@ export class ReplayBar {
     const onAnotherButton = event.composedPath()[0]?.localName === "button";
     const actions = {
       Escape: () => replay.close(),
-      ArrowLeft: () => replay.seek(replay.moment - ARROW_KEY_STEP),
-      ArrowRight: () => replay.seek(replay.moment + ARROW_KEY_STEP),
+      ArrowLeft: () => replay.seekBy(-ARROW_KEY_STEP),
+      ArrowRight: () => replay.seekBy(ARROW_KEY_STEP),
       ...(onAnotherButton ? {} : { " ": () => this.#togglePlaying() }),
     };
     if (!actions[event.key]) return;
@@ -266,12 +267,12 @@ export class ReplayBar {
   #showNotice(error) {
     const { notice } = this.#parts;
     if (notice.classList.contains("strong") && !error) return;
-    const { withoutHistory, end } = this.#replay;
+    const { withoutHistory, end, wanted } = this.#replay;
     const names = withoutHistory.map((entityId) => this.#nameOf(entityId)).join(", ");
     notice.classList.toggle("strong", Boolean(error));
     notice.textContent = error
       ? this.#text("failed", { reason: error })
-      : !end ? this.#text("loading") : names && this.#text("withoutHistory", { names });
+      : !end || wanted !== null ? this.#text("loading") : names && this.#text("withoutHistory", { names });
     notice.title = notice.textContent;
   }
 
@@ -310,8 +311,10 @@ export class ReplayBar {
   }
 
   #showMoment() {
-    const { moment, start, end } = this.#replay;
+    const { start, end, wanted } = this.#replay;
+    const moment = wanted ?? this.#replay.moment;
     const { bar, time, day, what, cause, timeline } = this.#parts;
+    bar.classList.toggle("waiting", wanted !== null);
     time.textContent = this.#write.time(moment);
     day.textContent = this.#write.day(moment);
     bar.style.setProperty("--place", `${((moment - start) / (end - start)) * 100}%`);

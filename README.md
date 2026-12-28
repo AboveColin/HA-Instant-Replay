@@ -56,7 +56,7 @@ A dashboard with `?replay` at the end of its address also starts to play, for ex
 - **Cameras** and other live pictures show now.
 - **Weather forecasts** are those of today.
 - **Entities that Home Assistant does not record** become unavailable in the past. The bar names them.
-- **Attributes of sensors** are those of the start of the day. Attributes of lights, thermostats, media players, blinds, people and the weather do follow.
+- **Attributes of sensors** are renewed every three hours. Attributes of lights, thermostats, media players, blinds, people and the weather do follow.
 - **Cards that draw their own graph** follow when you pause or let go of the timeline. The history graph of Home Assistant also follows while it plays. A custom card with a graph can stay behind. Please [report](https://github.com/AboveColin/HA-Instant-Replay/issues) which one.
 
 ## How it works

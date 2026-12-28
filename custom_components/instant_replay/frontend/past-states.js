@@ -27,12 +27,30 @@ export class PastStates {
     this.#present = present;
   }
 
-  /** @param {Record<string, any[]>} history rows as `history/history_during_period` sends them */
+  /**
+   * Adds the next part of the history. Parts must come in order.
+   * @param {Record<string, any[]>} history rows as `history/history_during_period` sends them
+   */
   add(history) {
     for (const [entityId, rows] of Object.entries(history)) {
-      if (!rows.length) continue;
-      this.#recorded.set(entityId, { rows, lasting: this.#lastingAttributes(entityId, rows) });
-      this.#shown.delete(entityId);
+      const recorded = this.#recorded.get(entityId) ?? { rows: [], attributeNames: new Set() };
+      const last = recorded.rows.at(-1);
+      const newRows = rows.filter((row) => !last || row.lu > last.lu);
+      if (!newRows.length) continue;
+      let attributes = last?.a ?? {};
+      const namesBefore = recorded.attributeNames.size;
+      for (const row of newRows) {
+        if (row.a) for (const name of Object.keys(row.a)) recorded.attributeNames.add(name);
+        // Rows of a sensor come without attributes. They get those of the row before.
+        attributes = row.a ??= attributes;
+      }
+      const attributesAreNew = !last || recorded.attributeNames.size > namesBefore;
+      this.#recorded.set(entityId, {
+        rows: recorded.rows.concat(newRows),
+        attributeNames: recorded.attributeNames,
+        lasting: attributesAreNew ? this.#lastingAttributes(entityId, recorded.attributeNames) : recorded.lasting,
+      });
+      if (attributesAreNew) this.#shown.delete(entityId);
     }
   }
 
@@ -85,7 +103,7 @@ export class PastStates {
     if (rowIndex < 0) return { ...present, state: "unavailable" };
     const { rows, lasting } = this.#recorded.get(entityId);
     const row = rows[rowIndex];
-    const attributes = { ...lasting, ...(row.a ?? rows[0].a) };
+    const attributes = { ...lasting, ...row.a };
     if (attributes.media_title && attributes.media_title === present.attributes.media_title) {
       attributes.entity_picture ??= present.attributes.entity_picture;
     }
@@ -106,8 +124,7 @@ export class PastStates {
   }
 
   /** Attributes of today that say something about the device and not about the moment. */
-  #lastingAttributes(entityId, rows) {
-    const recordedNames = new Set(rows.flatMap((row) => Object.keys(row.a ?? {})));
+  #lastingAttributes(entityId, recordedNames) {
     const changesWithTheMedia = domainOf(entityId) === "media_player" ? /^(media_|entity_picture|app_)/ : null;
     return Object.fromEntries(
       Object.entries(this.#present[entityId]?.attributes ?? {}).filter(

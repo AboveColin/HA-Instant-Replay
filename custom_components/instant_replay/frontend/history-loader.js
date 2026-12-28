@@ -1,4 +1,5 @@
-// Loads the history of a period in parts, what is on screen first.
+// Loads the history of a period from its start to its end, a few hours at a time, like a video.
+// Every part has all entities, so what is loaded can be shown without gaps.
 
 import { domainOf } from "./past-states.js";
 
@@ -8,33 +9,36 @@ const ATTRIBUTES_MATTER = new Set([
   "light", "media_player", "person", "sun", "vacuum", "valve", "water_heater", "weather",
 ]);
 
-const ENTITIES_PER_REQUEST = 150;
+const PART_LENGTH = 3 * 3_600_000;
+const ENTITIES_PER_REQUEST = 1000;
 
-function* requestsFor(entityIds, start, end) {
+const isoTime = (moment) => new Date(moment).toISOString();
+
+function requestsFor(entityIds) {
+  const requests = [];
   for (const attributesMatter of [true, false]) {
     const alike = entityIds.filter((entityId) => ATTRIBUTES_MATTER.has(domainOf(entityId)) === attributesMatter);
     for (let first = 0; first < alike.length; first += ENTITIES_PER_REQUEST) {
-      yield {
+      requests.push({
         type: "history/history_during_period",
-        start_time: new Date(start).toISOString(),
-        end_time: new Date(end).toISOString(),
         entity_ids: alike.slice(first, first + ENTITIES_PER_REQUEST),
         minimal_response: !attributesMatter,
         significant_changes_only: !attributesMatter,
-      };
+      });
     }
   }
+  return requests;
 }
 
 /**
+ * Gives { until, answers } for each part: the history up to the moment `until`, following on the part before.
  * @param {(message: any) => Promise<any>} ask
- * @param {(share: number) => void} tellProgress
  */
-export async function loadHistory(ask, pastStates, entityIds, start, end, tellProgress = () => {}) {
-  const requests = [...requestsFor(entityIds, start, end)];
-  let finished = 0;
-  for (const request of requests) {
-    pastStates.add(await ask(request));
-    tellProgress(++finished / requests.length);
+export async function* historyInParts(ask, entityIds, start, end) {
+  const requests = requestsFor(entityIds);
+  for (let from = start; from < end; from += PART_LENGTH) {
+    const until = Math.min(from + PART_LENGTH, end);
+    const period = { start_time: isoTime(from), end_time: isoTime(until), include_start_time_state: from === start };
+    yield { until, answers: await Promise.all(requests.map((request) => ask({ ...request, ...period }))) };
   }
 }

@@ -25,7 +25,6 @@ export class House extends EventTarget {
   #clock = new PageClock();
   #moment = null;
   #presentStates = null;
-  #shownStates = null;
   #ownMethods = null;
   #updateOfAnotherScript = null;
   #graphs = new Set();
@@ -79,28 +78,7 @@ export class House extends EventTarget {
     app._updateHass = (change) => this.#receive(change);
   }
 
-  /**
-   * Finds out which states the cards on screen read, by giving them the same states through a spy.
-   * A card that goes over all states, to count the lights for example, needs all of them.
-   */
-  async statesInUse() {
-    const states = this.#shownStates ?? this.presentStates;
-    const entityIds = new Set();
-    let needsAll = false;
-    const noteName = (name) => typeof name === "string" && name in states && entityIds.add(name);
-    const spy = new Proxy(states, {
-      get: (target, name) => (noteName(name), target[name]),
-      has: (target, name) => (noteName(name), name in target),
-      ownKeys: (target) => ((needsAll = true), Reflect.ownKeys(target)),
-    });
-    this.#update({ states: spy });
-    await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
-    if (this.#app) this.#update({ states: this.#shownStates ?? this.presentStates });
-    return { entityIds: [...entityIds], needsAll };
-  }
-
   show(states, moment) {
-    this.#shownStates = states;
     const arriving = this.#moment === null;
     this.#moment = moment;
     this.#clock.show(moment);
@@ -116,7 +94,7 @@ export class House extends EventTarget {
     if (this.#updateOfAnotherScript) this.#app._updateHass = this.#updateOfAnotherScript;
     this.#app._updateHass({ states: this.#presentStates, ...this.#ownMethods });
     this.#app = null;
-    this.#presentStates = this.#shownStates = null;
+    this.#presentStates = null;
     for (const template of this.#templates) if (template.present) template.showResult(template.present);
   }
 

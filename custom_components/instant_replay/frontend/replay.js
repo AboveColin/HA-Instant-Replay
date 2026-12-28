@@ -3,7 +3,7 @@
 import { Pace, countPerPart, isRealState, noticeableChanges } from "./activity.js";
 import { causeKey, loadCauses } from "./causes.js";
 import { entitiesOnScreen, lightUpCardsOf, restartCardsWithHistory } from "./dashboard.js";
-import { loadHistory } from "./history-loader.js";
+import { historyInParts } from "./history-loader.js";
 import { realNow } from "./page-clock.js";
 import { PastStates } from "./past-states.js";
 
@@ -23,13 +23,16 @@ const SHORTEST_TIME_AWAY = 30 * 60_000;
 export class Replay extends EventTarget {
   isOpen = false;
   isPlaying = false;
-  /** Share that is loaded of what is being loaded: first what is on screen, then the rest. */
+  /** Share of the period that is loaded, from its start. */
   loaded = 0;
   everythingLoaded = false;
   error = null;
   start = 0;
   end = 0;
+  /** The moment on screen. */
   moment = 0;
+  /** The moment that the user asked for while it was not loaded yet, or null. */
+  wanted = null;
   counts = [];
   changes = [];
   /** Who or what was behind a change, by `causeKey`. */
@@ -42,6 +45,7 @@ export class Replay extends EventTarget {
   #pastStates = null;
   #pace = Pace.even();
   #load = 0;
+  #loadedUntil = 0;
   #graphTimer = 0;
   #stopAt = null;
   #templates = { busy: false, shownFor: null, lastAt: 0 };
@@ -60,10 +64,7 @@ export class Replay extends EventTarget {
     this.isOpen = true;
     this.secondsPerPeriod = seconds;
     const now = realNow();
-    if (await this.#openPeriod(now - DAY, now, 0)) {
-      this.#settle();
-      if (play) this.play();
-    }
+    if ((await this.#openPeriod(now - DAY, now, now - DAY)) && play) this.play();
   }
 
   close() {
@@ -72,6 +73,7 @@ export class Replay extends EventTarget {
     clearTimeout(this.#graphTimer);
     this.isOpen = this.isPlaying = false;
     this.start = this.end = this.moment = 0;
+    this.wanted = null;
     this.#house.returnToPresent();
     this.#pastStates = null;
     this.#tell("change");
@@ -80,10 +82,7 @@ export class Replay extends EventTarget {
 
   play() {
     if (this.isPlaying || !this.#pastStates) return;
-    if (this.moment >= this.end) {
-      this.#show(this.start);
-      this.#settle();
-    }
+    if (this.moment >= this.end) this.seek(this.start);
     this.isPlaying = true;
     this.#tell("change");
     this.#playFrames(this.#load);
@@ -107,16 +106,20 @@ export class Replay extends EventTarget {
   seek(moment) {
     if (!this.#pastStates) return;
     this.#stopAt = null;
-    this.#show(Math.min(this.end, Math.max(this.start, moment)));
-    if (!this.isPlaying) this.#settle();
+    this.wanted = Math.min(this.end, Math.max(this.start, moment));
+    this.#showWanted();
+  }
+
+  seekBy(milliseconds) {
+    this.seek((this.wanted ?? this.moment) + milliseconds);
   }
 
   /** @param {number} days negative for an earlier period */
   async move(days) {
     const end = Math.min(realNow(), this.end + days * DAY);
     if (end === this.end) return;
-    const shareBefore = (this.moment - this.start) / (this.end - this.start);
-    if (await this.#openPeriod(end - DAY, end, shareBefore)) this.#settle();
+    const shareBefore = ((this.wanted ?? this.moment) - this.start) / (this.end - this.start);
+    await this.#openPeriod(end - DAY, end, end - DAY + shareBefore * DAY);
   }
 
   setSeconds(seconds) {
@@ -160,77 +163,87 @@ export class Replay extends EventTarget {
   /** The dark parts of the period, as shares from 0 to 1. */
   nights() {
     const rows = (this.#pastStates?.rows("sun.sun") ?? []).filter(isRealState);
-    const share = (seconds) => Math.min(1, Math.max(0, (seconds * 1000 - this.start) / (this.end - this.start)));
+    const share = (seconds) => Math.min(this.loaded, Math.max(0, (seconds * 1000 - this.start) / (this.end - this.start)));
     const turns = rows.filter((row, index) => index === 0 || rows[index - 1].s !== row.s);
     return turns
-      .map((row, index) => ({ dark: row.s === "below_horizon", from: share(row.lu), to: index + 1 < turns.length ? share(turns[index + 1].lu) : 1 }))
+      .map((row, index) => ({ dark: row.s === "below_horizon", from: share(row.lu), to: index + 1 < turns.length ? share(turns[index + 1].lu) : this.loaded }))
       .filter((part) => part.dark && part.to > part.from);
   }
 
   /**
-   * @param {number} share the place in the period to show first
+   * Loads until `target` can be shown, shows it, and loads the rest while the user watches.
    * @returns whether the period is ready, so false when another one was asked for meanwhile
    */
-  async #openPeriod(start, end, share) {
+  async #openPeriod(start, end, target) {
     const load = ++this.#load;
-    const stillWanted = () => load === this.#load;
     const present = this.#house.presentStates;
     const pastStates = new PastStates(start, present);
-    const ask = (message) => this.#house.ask(message);
-    this.isPlaying = false;
-    this.error = null;
-    this.loaded = 0;
-    this.everythingLoaded = false;
-    this.causes = new Map();
+    const parts = historyInParts((message) => this.#house.ask(message), Object.keys(present), start, end);
+    let loadedUntil = start;
+    const loadPart = async () => {
+      const { value: part } = await parts.next();
+      if (load !== this.#load) return false;
+      part.answers.forEach((history) => pastStates.add(history));
+      loadedUntil = part.until;
+      this.loaded = (loadedUntil - start) / (end - start);
+      this.#tell("change");
+      return true;
+    };
+    Object.assign(this, { isPlaying: false, error: null, loaded: 0, everythingLoaded: false, causes: new Map(), wanted: null });
     this.#tell("change");
     try {
-      const { entityIds, needsAll } = await this.#house.statesInUse();
-      const onScreen = entitiesOnScreen(present);
-      if (!needsAll) onScreen.push(...entityIds.filter((entityId) => !onScreen.includes(entityId)));
-      const first = needsAll ? Object.keys(present) : [...new Set([...onScreen, "sun.sun"])];
-      await loadHistory(ask, pastStates, first, start, end, (share) => stillWanted() && this.#tellLoaded(share));
-      if (!stillWanted()) return false;
-      Object.assign(this, { start, end });
-      this.#pastStates = pastStates;
-      this.withoutHistory = pastStates.withoutHistory(onScreen);
-      this.#show(start + share * (end - start));
-      this.#countActivity();
-      const others = Object.keys(present).filter((entityId) => !pastStates.has(entityId));
-      void this.#loadOthers(ask, pastStates, others, stillWanted);
-      return true;
+      while (loadedUntil === start || loadedUntil < target) if (!(await loadPart())) return false;
     } catch (error) {
-      if (stillWanted()) this.#fail(error);
+      if (load === this.#load) this.#fail(error);
       return false;
     }
+    Object.assign(this, { start, end, withoutHistory: [] });
+    this.#pastStates = pastStates;
+    this.#loadedUntil = loadedUntil;
+    this.seek(target);
+    this.#countActivity();
+    void this.#loadRest(async () => {
+      if (!(await loadPart())) return false;
+      this.#loadedUntil = loadedUntil;
+      return true;
+    }, load);
+    return true;
   }
 
-  async #loadOthers(ask, pastStates, entityIds, stillWanted) {
-    const askWhileWanted = (message) => (stillWanted() ? ask(message) : Promise.reject(new Error("no longer wanted")));
+  async #loadRest(loadPart, load) {
     try {
-      await loadHistory(askWhileWanted, pastStates, entityIds, this.start, this.end, (share) => {
-        if (!stillWanted()) return;
-        this.#tellLoaded(share);
+      while (this.#loadedUntil < this.end) {
+        if (!(await loadPart())) return;
+        this.#showWanted();
         this.#countActivity();
-        if (!this.isPlaying) this.#show(this.moment);
-      });
-      if (!stillWanted()) return;
+      }
       this.everythingLoaded = true;
+      this.withoutHistory = this.#pastStates.withoutHistory(entitiesOnScreen(this.#house.presentStates));
       this.#tell("change");
-      this.causes = await loadCauses(ask, this.changes, this.#house.presentStates, this.start, this.end);
+      const causes = await loadCauses((message) => this.#house.ask(message), this.changes, this.#house.presentStates, this.start, this.end);
+      if (load !== this.#load) return;
+      this.causes = causes;
+      this.#tell("change");
     } catch (error) {
-      if (stillWanted()) this.#fail(error);
+      if (load === this.#load) this.#fail(error);
     }
-    this.#tell("change");
   }
 
-  #tellLoaded(share) {
-    this.loaded = share;
-    this.#tell("change");
+  /** Shows the moment that the user asked for, as soon as it is loaded. */
+  #showWanted() {
+    if (this.wanted === null) return;
+    if (this.wanted > this.#loadedUntil) return void this.#tell("change");
+    const moment = this.wanted;
+    this.wanted = null;
+    this.#show(moment);
+    if (!this.isPlaying) this.#settle();
   }
 
   #fail(error) {
     console.error("Instant Replay could not load the history", error);
     this.error = error?.message ?? String(error);
+    this.isPlaying = false;
+    this.wanted = null;
     this.#tell("change");
   }
 
@@ -250,11 +263,17 @@ export class Replay extends EventTarget {
     const next = () => {
       if (!this.isPlaying || load !== this.#load) return;
       const began = performance.now();
+      const until = this.#stopAt ?? this.end;
+      const reachedWhatIsLoaded = this.moment >= Math.min(until, this.#loadedUntil) && this.moment < until;
+      if (this.wanted !== null || reachedWhatIsLoaded) {
+        before = began;
+        setTimeout(next, SHORTEST_TIME_BETWEEN_FRAMES);
+        return;
+      }
       const played = this.#pace.playedAt((this.moment - this.start) / (this.end - this.start));
       const playedNow = Math.min(1, played + (began - before) / 1000 / this.secondsPerPeriod);
       before = began;
-      const until = this.#stopAt ?? this.end;
-      this.#show(Math.min(until, this.start + this.#pace.periodAt(playedNow) * (this.end - this.start)));
+      this.#show(Math.min(until, this.#loadedUntil, this.start + this.#pace.periodAt(playedNow) * (this.end - this.start)));
       if (this.moment >= until) {
         this.pause();
         if (until === this.end) this.#tell("finished");
