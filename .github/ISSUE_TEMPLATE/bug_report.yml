@@ -1,0 +1,21 @@
+name: Something does not work
+description: A card that does not follow, a replay that does not start, or anything else
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version of Home Assistant and of Instant Replay
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: If one card does not follow the past, name the card and paste its YAML.
+    validations:
+      required: true
+  - type: textarea
+    id: console
+    attributes:
+      label: Messages in the browser console
+      description: Press F12 and look at Console. Leave this empty when there are none.

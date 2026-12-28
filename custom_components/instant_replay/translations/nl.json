@@ -1,0 +1,42 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Instant Replay",
+        "description": "Zet op elk dashboard een knop om terug te kijken. Ververs hierna de pagina om de knop te zien."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Instant Replay is al ingesteld."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Instant Replay",
+        "data": {
+          "show_button": "Toon de knop op dashboards"
+        },
+        "data_description": {
+          "show_button": "Zonder de knop start een herhaling nog steeds met de actie Afspelen, of met ?replay achter het adres van een dashboard. Ververs de pagina na een wijziging."
+        }
+      }
+    }
+  },
+  "services": {
+    "play": {
+      "name": "Afspelen",
+      "description": "Speelt de laatste 24 uur af in elke browser die een dashboard toont, bijvoorbeeld op een tablet aan de muur.",
+      "fields": {
+        "dashboard": {
+          "name": "Dashboard",
+          "description": "Alleen browsers die dit dashboard of deze weergave tonen, spelen af."
+        },
+        "seconds": {
+          "name": "Duur",
+          "description": "Hoe lang de herhaling duurt."
+        }
+      }
+    }
+  }
+}

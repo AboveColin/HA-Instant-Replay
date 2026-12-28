@@ -1,0 +1,9 @@
+{
+  "domain": "demo_house",
+  "name": "Demo house",
+  "codeowners": ["@AboveColin"],
+  "dependencies": ["recorder"],
+  "documentation": "https://github.com/AboveColin/HA-Instant-Replay",
+  "iot_class": "calculated",
+  "version": "1.0.0"
+}

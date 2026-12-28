@@ -1,0 +1,13 @@
+.venv/
+.demo/
+node_modules/
+__pycache__/
+.DS_Store
+.ruff_cache/
+.pytest_cache/
+.demo.log
+.demo.pid
+.venv-tests/
+.demo-*/
+.demo-*.log
+.demo-*.pid

@@ -1,0 +1,40 @@
+homeassistant:
+  name: Demo house
+  latitude: 51.5
+  longitude: LONGITUDE
+  elevation: 20
+  unit_system: metric
+  time_zone: TIME_ZONE
+  currency: EUR
+  country: GB
+
+frontend:
+  extra_module_url:
+    - /local/house-card.js
+    - /local/counting-card.js
+history:
+logbook:
+config:
+recorder:
+  purge_keep_days: 10
+  exclude:
+    entities:
+      - sensor.not_recorded
+demo_house:
+
+logger:
+  default: warning
+
+lovelace:
+  dashboards:
+    our-house:
+      mode: yaml
+      filename: house.yaml
+      title: Our house
+      icon: mdi:home-heart
+      show_in_sidebar: true
+    tiles-house:
+      mode: yaml
+      filename: tiles.yaml
+      title: Tiles
+      show_in_sidebar: true

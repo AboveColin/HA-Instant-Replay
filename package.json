@@ -1,0 +1,12 @@
+{
+  "name": "ha-instant-replay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test 'tests/frontend/*.test.js'",
+    "test:browser": "node --test --test-concurrency=3 --test-timeout=60000 'tests/browser/*.test.js'"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}

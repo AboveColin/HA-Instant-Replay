@@ -1,0 +1,42 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Instant Replay",
+        "description": "Añade un botón de repetición a cada panel. Actualiza después la página para verlo."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Instant Replay ya está configurado."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Instant Replay",
+        "data": {
+          "show_button": "Mostrar el botón en los paneles"
+        },
+        "data_description": {
+          "show_button": "Sin el botón, una repetición sigue empezando con la acción Reproducir, o con ?replay al final de la dirección de un panel. Actualiza la página después de un cambio."
+        }
+      }
+    }
+  },
+  "services": {
+    "play": {
+      "name": "Reproducir",
+      "description": "Reproduce las últimas 24 horas en cada navegador que muestra un panel, por ejemplo en una tableta en la pared.",
+      "fields": {
+        "dashboard": {
+          "name": "Panel",
+          "description": "Solo los navegadores que muestran este panel o esta vista empiezan."
+        },
+        "seconds": {
+          "name": "Duración",
+          "description": "Cuánto dura la repetición."
+        }
+      }
+    }
+  }
+}

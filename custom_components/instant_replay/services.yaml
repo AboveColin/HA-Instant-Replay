@@ -1,0 +1,14 @@
+play:
+  fields:
+    dashboard:
+      required: true
+      example: /wall-tablet/home
+      selector:
+        text:
+    seconds:
+      default: 60
+      selector:
+        number:
+          min: 10
+          max: 600
+          unit_of_measurement: s

@@ -1,0 +1,83 @@
+title: Tiles
+views:
+  - title: Home
+    path: home
+    type: sections
+    max_columns: 3
+    badges:
+      - type: entity
+        entity: person.emma
+      - type: entity
+        entity: person.noah
+      - type: entity
+        entity: sensor.outside_temperature
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Lights
+          - type: tile
+            entity: light.living_room
+            features: [{ type: light-brightness }]
+          - type: tile
+            entity: light.kitchen
+            features: [{ type: light-brightness }]
+          - type: tile
+            entity: light.hall
+          - type: tile
+            entity: light.bedroom
+          - type: tile
+            entity: light.kids_room
+          - type: tile
+            entity: light.bathroom
+          - type: tile
+            entity: light.garden
+          - type: tile
+            entity: cover.living_room
+      - type: grid
+        cards:
+          - type: heading
+            heading: Now
+          - type: thermostat
+            entity: climate.house
+          - type: tile
+            entity: media_player.television
+          - type: tile
+            entity: lock.front_door
+          - type: tile
+            entity: vacuum.robbie
+          - type: tile
+            entity: binary_sensor.hall_motion
+      - type: grid
+        cards:
+          - type: heading
+            heading: Energy
+          - type: sensor
+            entity: sensor.power
+            graph: line
+            hours_to_show: 6
+          - type: history-graph
+            hours_to_show: 12
+            entities:
+              - entity: sensor.power
+              - entity: sensor.solar_power
+          - type: markdown
+            content: >-
+              {% set lights = states.light | selectattr('state', 'eq', 'on') | list %}
+              It is **{{ now().strftime('%H:%M') }}**.
+              {{ lights | count }} lights are on,
+              and Emma is {{ 'home' if is_state('person.emma', 'home') else 'away' }}.
+          - type: entity
+            entity: sensor.bathroom_humidity
+  - title: Second
+    path: second
+    cards:
+      - type: entities
+        entities:
+          - light.kitchen
+          - sensor.not_recorded
+          - sensor.inside_temperature
+      - type: custom:demo-counting-card
+      - type: gauge
+        entity: sensor.power
+        max: 3000

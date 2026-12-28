@@ -1,0 +1,59 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: pip install -r requirements-test.txt ruff
+      - run: ruff check . && ruff format --check .
+      - run: pytest
+
+  browser:
+    # The replay changes the page of Home Assistant from the inside, so a new version can break it.
+    # "latest" runs every week to notice that before users do.
+    name: browser (Home Assistant ${{ matrix.home-assistant }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        home-assistant: ["2026.6.4", "latest"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements-test.txt
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Install Home Assistant
+        env:
+          VERSION: ${{ matrix.home-assistant }}
+        run: |
+          [ "$VERSION" = latest ] && pip install homeassistant || pip install "homeassistant==$VERSION"
+          frontend=$(python -c "import json, pathlib, homeassistant as h; print(json.loads((pathlib.Path(h.__file__).parent / 'components/frontend/manifest.json').read_text())['requirements'][0])")
+          pip install "$frontend" sqlalchemy
+      - run: demo/restart.sh
+        env:
+          PYTHON: python
+      # Google Chrome is part of the image of GitHub.
+      - run: npm run test:browser

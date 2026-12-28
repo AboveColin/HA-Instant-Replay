@@ -1,0 +1,42 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Instant Replay",
+        "description": "Ajoute un bouton de rediffusion à chaque tableau de bord. Actualisez ensuite la page pour le voir."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Instant Replay est déjà configuré."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Instant Replay",
+        "data": {
+          "show_button": "Afficher le bouton sur les tableaux de bord"
+        },
+        "data_description": {
+          "show_button": "Sans le bouton, une rediffusion démarre toujours avec l'action Lire, ou avec ?replay à la fin de l'adresse d'un tableau de bord. Actualisez la page après une modification."
+        }
+      }
+    }
+  },
+  "services": {
+    "play": {
+      "name": "Lire",
+      "description": "Rejoue les dernières 24 heures dans chaque navigateur qui affiche un tableau de bord, par exemple sur une tablette au mur.",
+      "fields": {
+        "dashboard": {
+          "name": "Tableau de bord",
+          "description": "Seuls les navigateurs qui affichent ce tableau de bord ou cette vue démarrent."
+        },
+        "seconds": {
+          "name": "Durée",
+          "description": "Durée de la rediffusion."
+        }
+      }
+    }
+  }
+}

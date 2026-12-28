@@ -1,0 +1,17 @@
+title: Our house
+views:
+  - title: House
+    path: home
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        column_span: 3
+        cards:
+          - type: custom:demo-house-card
+          - { type: tile, entity: light.living_room, grid_options: { columns: 6 } }
+          - { type: tile, entity: light.kitchen, grid_options: { columns: 6 } }
+          - { type: tile, entity: light.garden, grid_options: { columns: 6 } }
+          - { type: tile, entity: person.emma, grid_options: { columns: 6 } }
+          - { type: tile, entity: media_player.television, grid_options: { columns: 6 } }
+          - { type: tile, entity: vacuum.robbie, grid_options: { columns: 6 } }

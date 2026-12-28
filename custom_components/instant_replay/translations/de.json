@@ -1,0 +1,42 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Instant Replay",
+        "description": "Fügt jedem Dashboard eine Schaltfläche für die Wiederholung hinzu. Lade danach die Seite neu, um sie zu sehen."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Instant Replay ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Instant Replay",
+        "data": {
+          "show_button": "Schaltfläche auf Dashboards anzeigen"
+        },
+        "data_description": {
+          "show_button": "Ohne die Schaltfläche startet eine Wiederholung weiterhin mit der Aktion Abspielen oder mit ?replay am Ende der Adresse eines Dashboards. Lade die Seite nach einer Änderung neu."
+        }
+      }
+    }
+  },
+  "services": {
+    "play": {
+      "name": "Abspielen",
+      "description": "Spielt die letzten 24 Stunden in jedem Browser ab, der ein Dashboard zeigt, zum Beispiel auf einem Tablet an der Wand.",
+      "fields": {
+        "dashboard": {
+          "name": "Dashboard",
+          "description": "Nur Browser, die dieses Dashboard oder diese Ansicht zeigen, spielen ab."
+        },
+        "seconds": {
+          "name": "Dauer",
+          "description": "Wie lange die Wiederholung dauert."
+        }
+      }
+    }
+  }
+}

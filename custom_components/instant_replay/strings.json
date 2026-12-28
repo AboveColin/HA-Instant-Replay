@@ -1,0 +1,42 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Instant Replay",
+        "description": "Adds a replay button to every dashboard. Refresh the page after this step to see it."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Instant Replay is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Instant Replay",
+        "data": {
+          "show_button": "Show the replay button on dashboards"
+        },
+        "data_description": {
+          "show_button": "Without the button a replay still starts with the play action, or with ?replay at the end of the address of a dashboard. Refresh the page after a change."
+        }
+      }
+    }
+  },
+  "services": {
+    "play": {
+      "name": "Play",
+      "description": "Plays the last 24 hours in every browser that shows a dashboard, for example on a tablet on the wall.",
+      "fields": {
+        "dashboard": {
+          "name": "Dashboard",
+          "description": "Only browsers that show this dashboard or view play."
+        },
+        "seconds": {
+          "name": "Duration",
+          "description": "How long the replay takes."
+        }
+      }
+    }
+  }
+}

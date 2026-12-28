@@ -1,0 +1,15 @@
+{
+  "domain": "instant_replay",
+  "name": "Instant Replay",
+  "after_dependencies": ["logbook"],
+  "codeowners": ["@AboveColin"],
+  "config_flow": true,
+  "dependencies": ["frontend", "history", "http", "recorder", "websocket_api"],
+  "documentation": "https://github.com/AboveColin/HA-Instant-Replay",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/AboveColin/HA-Instant-Replay/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}
